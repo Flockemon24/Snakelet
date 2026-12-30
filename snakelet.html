@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Snakelet</title>
+</head>
+<body>
+	<h1>This is a test-heading</h1>
+	<p>This is a normal paragraph with many different words, so the snake has something to eat.</p>
+	<p>That is another paraghraph for the snake to eat!</p>
+
+	<script>
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.floor(window.innerWidth / 20) * 20;
+		canvas.height = Math.floor(window.innerHeight / 20) * 20;
+		canvas.style.position = 'fixed';
+		canvas.style.top = '0';
+		canvas.style.left = '0';
+		canvas.style.zIndex = '99999';
+		canvas.style.pointerEvents = 'none';
+		document.body.appendChild(canvas);
+
+		const ctx = canvas.getContext('2d');
+		let snake = [{ x: 100, y: 100 }, { x: 80, y: 100 }, { x: 60, y: 100 }];
+		let dx = 20;
+		let dy = 0;
+
+		let textNodes = [];
+
+		const treeWalker = document.createTreeWalker(
+			document.body,
+			NodeFilter.SHOW_TEXT,
+		);
+		while (treeWalker.nextNode()) {
+			const node = treeWalker.currentNode;
+			const parentTag = node.parentElement.tagName;
+			if (node.nodeValue.trim() !== '' && parentTag !== 'SCRIPT' && parentTag !== 'STYLE' && node.parentElement.offsetParent !== null) {
+				textNodes.push(node);
+			}
+		}
+
+		let words = [];
+		let visibleWords = [];
+		let targetWord = null;
+		let targetIndex = -1;
+
+		let timerId = null;
+
+		textNodes.forEach(node => {
+			const fragment = document.createDocumentFragment();
+			const array = node.nodeValue.split(/(\s+)/);
+			array.forEach(part => {
+				if (part.trim() === '') {
+					fragment.appendChild(document.createTextNode(part));
+				} else {
+					const span = document.createElement('span');
+					span.textContent = part;
+					fragment.appendChild(span);
+					words.push(span);
+				}
+			});
+			node.replaceWith(fragment);
+		});
+
+		function drawSnake() {
+			ctx.clearRect(0, 0, canvas.width, canvas.height);
+			ctx.fillStyle = 'green';
+			snake.forEach(element => {
+				ctx.fillRect(element.x, element.y, 20, 20);
+			});
+		};
+
+		function isVisible(w) {
+			const r = w.getBoundingClientRect();
+			if (r.top >= 0 && r.bottom <= canvas.height && r.left >= 0 && r.right <= canvas.width && r.width > 0) {
+				return true;
+			} else {
+				return false;
+			}
+		}
+
+		function pickNextWord() {
+			targetWord = null;
+			visibleWords = words.filter(isVisible);
+			if (visibleWords.length === 0) {
+				if (words.length > 0) {
+					const oldScrollY = window.scrollY;
+					window.scrollBy({ top: 300, behavior: 'instant' });
+					if (oldScrollY !== window.scrollY) {
+						pickNextWord();
+					} else {
+						targetWord = null;
+						alert("You win!");
+						cleanup();
+					}
+				} else {
+					alert("You win!");
+					cleanup();
+				}
+			} else {
+				const randomIndex = Math.floor(Math.random() * visibleWords.length);
+				targetWord = visibleWords[randomIndex];
+				targetIndex = words.indexOf(targetWord);
+				targetWord.style.color = 'red';
+				targetWord.style.fontWeight = 'bold';
+			}
+		};
+
+		function cleanup() {
+			if (targetWord) {
+				targetWord.style.color = '';
+				targetWord.style.fontWeight = '';
+			}
+			canvas.remove();
+			if (timerId) {
+				clearInterval(timerId);
+			}
+		}
+
+		window.addEventListener('keydown', function (e) {
+			if (e.key === 'ArrowUp' && dy === 0) {
+				e.preventDefault();
+				dx = 0;
+				dy = -20;
+			} else if (e.key === 'ArrowDown' && dy === 0) {
+			 	e.preventDefault();
+				dx = 0;
+				dy = 20;
+			} else if (e.key === 'ArrowLeft' && dx === 0) {
+				e.preventDefault();
+				dx = -20;
+				dy = 0;
+			} else if (e.key === 'ArrowRight' && dx === 0) {
+				e.preventDefault();
+				dx = 20;
+				dy = 0;
+			}
+		});
+
+		window.scrollTo(0, 0);
+		drawSnake();
+		pickNextWord();
+
+		timerId = setInterval(function () {
+			const head = {
+				x: snake[0].x + dx,
+				y: snake[0].y + dy
+			};
+			if (head.x < 0 || head.x >= canvas.width || head.y < 0 || head.y >= canvas.height || snake.slice(1).some(segment => segment.x === head.x && segment.y === head.y)) {
+				alert("Game Over!");
+				cleanup();
+				return;
+			}
+			snake.unshift(head);
+			if (!targetWord) { return; }
+			const rect = targetWord.getBoundingClientRect();
+			if (targetWord && head.x + 20 > rect.left && head.x < rect.right && head.y + 20 > rect.top && head.y < rect.bottom) {
+				targetWord.style.visibility = 'hidden';
+				words.splice(targetIndex, 1);
+				pickNextWord();
+			} else {
+				snake.pop();
+			}
+			drawSnake();
+		}, 100);
+	</script>
+</body>
+</html>
